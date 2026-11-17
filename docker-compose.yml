@@ -1,0 +1,62 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: documind-db
+    environment:
+      POSTGRES_USER: documind
+      POSTGRES_PASSWORD: documind
+      POSTGRES_DB: documind
+    ports:
+      - "5433:5432"   # 5433 on your machine so it won't clash with another Postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U documind"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: documind-redis
+    ports:
+      - "6380:6379"
+
+  # The two services below only start with:  docker compose --profile full up --build
+  # For day-to-day development run only db + redis and start the API/worker locally.
+  api:
+    build: ./backend
+    profiles: ["full"]
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+pg8000://documind:documind@db:5432/documind
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker:
+    build: ./backend
+    profiles: ["full"]
+    command: celery -A app.tasks:celery_app worker --loglevel=info
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+pg8000://documind:documind@db:5432/documind
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+volumes:
+  pgdata:
+  storage:
