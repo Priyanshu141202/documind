@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import models  # noqa: F401  (registers the tables on Base)
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.routers import auth
+from app.routers import auth, documents
 
 
 @asynccontextmanager
@@ -32,6 +32,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(documents.router)
 
 
 @app.get("/health")
